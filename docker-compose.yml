@@ -42,6 +42,7 @@ services:
       - interno
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=web"   # la API también está en la red interna: Traefik debe usar web
       - "traefik.http.routers.api_taller.rule=Host(`taller-api.web82.es`)"
       - "traefik.http.routers.api_taller.entrypoints=websecure"
       - "traefik.http.routers.api_taller.tls.certresolver=myresolver"
