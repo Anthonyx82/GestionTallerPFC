@@ -24,6 +24,7 @@ services:
     restart: always
     environment:
       DATABASE_URL: ${DATABASE_URL}
+      FRONT_URL: ${FRONT_URL:-https://taller-front.web82.es/taller-front}
       MAIL_USERNAME: ${MAIL_USERNAME}
       MAIL_PASSWORD: ${MAIL_PASSWORD}
       MAIL_FROM: ${MAIL_FROM}

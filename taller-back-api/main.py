@@ -182,6 +182,7 @@ class InformeCompartido(Base):
     vehiculo = relationship("Vehiculo", back_populates="informes_compartidos")
 
 # Iniciar FastAPI
+FRONT_URL = os.getenv("FRONT_URL", "https://taller-front.web82.es/taller-front").rstrip("/")
 app = FastAPI(root_path="/taller/api")
 BASE_DIR = Path("docs/build/html")
 
@@ -663,7 +664,7 @@ async def crear_informe(vehiculo_id: int, request: InformeRequest, usuario: Usua
         db.add(informe)
         db.commit()
 
-        enlace = f"https://taller.front.web82.es/taller-front/informe/{token}"
+        enlace = f"{FRONT_URL}/informe/{token}"
 
         mensaje = MessageSchema(
         subject="Tu informe del vehículo",
