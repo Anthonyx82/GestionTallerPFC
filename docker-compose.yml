@@ -1,5 +1,5 @@
 services:
-  db:
+  taller-db:
     image: mysql:5.7
     container_name: mysql_taller
     restart: always
@@ -16,7 +16,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - web
+      - interno   # solo la API la ve; en la red "web" hay más servicios llamados "db"
 
   api:
     build: ./taller-back-api
@@ -35,10 +35,11 @@ services:
       USE_CREDENTIALS: ${USE_CREDENTIALS}
       VALIDATE_CERTS: ${VALIDATE_CERTS}
     depends_on:
-      db:
+      taller-db:
         condition: service_healthy
     networks:
       - web
+      - interno
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.api_taller.rule=Host(`taller-api.web82.es`)"
@@ -64,6 +65,8 @@ services:
 networks:
   web:
     external: true
+  interno:
+    internal: true
 
 volumes:
   mysql_data:
