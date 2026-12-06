@@ -107,6 +107,16 @@ Requisitos: Docker con Compose v2 y, para publicarlo, un proxy inverso (aquí Tr
 
 6. En el portátil del taller, pon tu API en `API_URL` de `taller-back-api/client.py`, ejecuta el cliente (o genera el `.exe` con PyInstaller), conecta el ELM327 al coche, inicia sesión y lanza la lectura.
 
+### Probar el cliente sin coche
+
+`taller-back-api/tools/fake_elm327.py` crea un puerto serie virtual que responde como un ELM327 (VIN, RPM, velocidad y dos códigos de avería). Con `tools/run_client_fake.py` el cliente lo detecta como si fuera un lector USB real:
+
+```bash
+cd taller-back-api
+python3 tools/fake_elm327.py &
+python3 tools/run_client_fake.py
+```
+
 ### Despliegue con Portainer
 
 *Stacks → Add stack → Repository*: este repositorio, `refs/heads/main`, *Compose path* `docker-compose.yml` y las variables del `.env` con *Load variables from .env file*. Portainer construye las dos imágenes desde el repositorio.

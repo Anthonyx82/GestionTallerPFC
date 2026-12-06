@@ -1,3 +1,5 @@
+import os
+import sys
 import requests
 import serial
 import serial.tools.list_ports
@@ -92,11 +94,14 @@ def leer_datos_obd2():
             respuesta_velocidad = enviar_comando("010D")
             velocidad = interpretar_respuesta_velocidad(respuesta_velocidad)
 
-            return {"vin": vin, "rpm": rpm, "velocidad": velocidad}
+            # Modo 03: códigos de avería guardados (DTC)
+            errores = interpretar_respuesta_dtc(enviar_comando("03"))
+
+            return {"vin": vin, "rpm": int(rpm), "velocidad": velocidad, "errores": errores}
 
     except Exception as e:
         messagebox.showerror("Error", f"No se pudo conectar al OBD-II: {e}")
-        return {"vin": "1HGCM82633A123456", "rpm": 5200, "velocidad": 168}
+        return {"vin": "1HGCM82633A123456", "rpm": 5200, "velocidad": 168, "errores": []}
 
 def interpretar_respuesta_vin(respuesta):
     vin = ""
@@ -105,6 +110,23 @@ def interpretar_respuesta_vin(respuesta):
             partes = linea.split(" ")[2:]
             vin += "".join(chr(int(p, 16)) for p in partes if p != "00")
     return vin.strip() if vin else "DESCONOCIDO"
+
+def interpretar_respuesta_dtc(respuesta):
+    """Modo 03: respuesta '43 AA BB CC DD ...'; cada par de bytes es un código (P/C/B/U + 4 dígitos)."""
+    datos = []
+    for linea in respuesta:
+        partes = linea.replace(">", "").split()
+        if partes[:1] == ["43"]:
+            datos += partes[1:]
+    codigos = []
+    for i in range(0, len(datos) - 1, 2):
+        a, b = int(datos[i], 16), int(datos[i + 1], 16)
+        if a == 0 and b == 0:
+            continue
+        codigo = "PCBU"[a >> 6] + str((a >> 4) & 3) + format(a & 0xF, "X") + format(b, "02X")
+        if codigo not in codigos:
+            codigos.append(codigo)
+    return codigos
 
 def interpretar_respuesta_rpm(respuesta):
     for linea in respuesta:
@@ -138,6 +160,8 @@ def enviar_datos():
         return
 
     datos_obd = leer_datos_obd2()
+    if not datos_obd:
+        return
 
     vin_label.config(text=f"VIN: {datos_obd['vin']}")
 
@@ -155,7 +179,15 @@ def enviar_datos():
     response = requests.post(f"{API_URL}/guardar-vehiculo/", json=vehiculo_data, headers=headers)
 
     if response.status_code == 200:
-        messagebox.showinfo("Éxito", "Datos del vehículo enviados correctamente.")
+        errores = datos_obd.get("errores") or []
+        vehiculo_id = response.json().get("id")
+        if errores and vehiculo_id:
+            r2 = requests.post(f"{API_URL}/guardar-errores/", json={"vehiculo_id": vehiculo_id, "codigo_dtc": errores}, headers=headers)
+            if r2.status_code != 200:
+                messagebox.showwarning("Aviso", f"Vehículo guardado, pero no los errores: {r2.text}")
+                return
+        messagebox.showinfo("Éxito", "Datos del vehículo enviados correctamente."
+                            + (f"\nErrores detectados: {', '.join(errores)}" if errores else "\nSin códigos de error."))
     else:
         messagebox.showerror("Error", f"No se pudo enviar: {response.text}")
 
@@ -362,13 +394,22 @@ def mostrar_modal_detalle():
     mostrar_parte()
 
 # Mejora visual para pantallas con escala alta en Windows
-ctypes.windll.shcore.SetProcessDpiAwareness(1)
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(1)   # solo Windows
+except (AttributeError, OSError):
+    pass
 
 # CONFIGURACIÓN UI PRINCIPAL
 ventana = ttk.Window(themename="minty")
-ventana.state("zoomed")
+try:
+    ventana.state('zoomed')            # Windows
+except Exception:
+    ventana.attributes('-zoomed', True)  # Linux
 ventana.minsize(320, 500)
-ventana.iconbitmap(resource_path("favicon.ico"))
+try:
+    ventana.iconbitmap(resource_path("favicon.ico"))
+except Exception:
+    pass  # sin icono (Linux)
 ventana.title("Cliente OBD-II")
 ventana.configure(bg="#F8F9FA")  # Fondo más claro y moderno
 contenedor_central = ttk.Frame(ventana, padding=40, style="light")
